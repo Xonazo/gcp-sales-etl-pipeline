@@ -187,8 +187,3 @@ El proyecto se encuentra en desarrollo. Las siguientes etapas contemplan:
 - **Cloud Logging y Monitoring:** implementar monitoreo y alertas.
 - **Mejoras de calidad de datos:** controlar archivos ya procesados, gestionar errores y prevenir duplicados.
 
-## Objetivo de aprendizaje
-
-Este proyecto tiene como objetivo aplicar conceptos de ingeniería de datos y aprender a utilizar servicios de Google Cloud Platform mediante la construcción de un pipeline ETL práctico.
-
-La implementación se desarrolla progresivamente, incorporando nuevos servicios y funcionalidades a medida que avanza el proyecto.
