@@ -1,0 +1,6 @@
+id_venta,fecha,producto,cantidad,precio
+1001,2026-12-21,Notebook,2,450000
+1002,2026-12-21,Mouse,3,12000
+1003,2026-12-21,Teclado,1,25000
+1004,2026-12-21,Monitor,2,180000
+1005,2026-12-21,Webcam,1,35000
