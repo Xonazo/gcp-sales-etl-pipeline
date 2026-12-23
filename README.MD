@@ -300,21 +300,3 @@ FROM `sales-data-pipeline-518420.sales_dataset.ventas`
 ORDER BY id_venta;
 ```
 
-## Posibles mejoras futuras
-
-El proyecto cumple con el objetivo de implementar un pipeline ETL funcional. Algunas mejoras que podrían incorporarse posteriormente son:
-
-- **Dataform:** desarrollar transformaciones SQL y organizar modelos de datos en BigQuery.
-- **Looker Studio:** construir dashboards para visualizar indicadores de ventas.
-- **Cloud Scheduler:** automatizar ejecuciones programadas del pipeline.
-- **Eventarc:** iniciar procesos automáticamente ante eventos de Cloud Storage.
-- **Cloud Monitoring:** implementar métricas, alertas y monitoreo.
-- **Calidad de datos:** mejorar la trazabilidad, el control de archivos procesados y la resolución de conflictos entre registros.
-
-Estas mejoras no forman parte de la implementación actual.
-
-## Objetivo de aprendizaje
-
-Este proyecto fue desarrollado para adquirir experiencia práctica en ingeniería de datos y servicios de Google Cloud Platform.
-
-Permite comprender cómo integrar almacenamiento en la nube, procesamiento con Python, contenedores, ejecución de trabajos administrados, control de permisos y almacenamiento analítico mediante BigQuery en una arquitectura ETL.
