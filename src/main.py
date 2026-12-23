@@ -1,5 +1,5 @@
 
-from google.cloud import storage
+from google.cloud import storage, bigquery
 import pandas as pd
 from io import StringIO
 
@@ -11,13 +11,16 @@ from io import StringIO
 PROJECT_ID = "sales-data-pipeline-518420"
 BUCKET_NAME = "sales-pipeline-raw-em-2026"
 
+DATASET_ID = "sales_dataset"
+TABLA_ID = "ventas"
+
 CARPETA_ENTRADA = "incoming/"
 CARPETA_PROCESADOS = "processed/"
 CARPETA_RECHAZADOS = "rejected/"
 
 
 # ==========================================
-# CONEXION CON GOOGLE CLOUD
+# CONEXION CON GOOGLE CLOUD STORAGE
 # ==========================================
 
 def conectar_gcp():
@@ -25,10 +28,26 @@ def conectar_gcp():
     client = storage.Client(project=PROJECT_ID)
     bucket = client.bucket(BUCKET_NAME)
 
-    print("Conectado con Google Cloud")
+    print("Conectado con Google Cloud Storage")
     print(f"Bucket: {bucket.name}")
 
     return bucket
+
+
+# ==========================================
+# CONEXION CON BIGQUERY
+# ==========================================
+
+def conectar_bigquery():
+
+    client = bigquery.Client(project=PROJECT_ID)
+
+    tabla_id = f"{PROJECT_ID}.{DATASET_ID}.{TABLA_ID}"
+
+    print("Conectado con BigQuery")
+    print(f"Tabla destino: {tabla_id}")
+
+    return client
 
 
 # ==========================================
@@ -108,6 +127,7 @@ def limpiar_ventas(df):
         & ~ids_duplicados
         & df_trabajo["fecha"].notna()
         & df_trabajo["producto"].notna()
+        & df_trabajo["producto"].astype(str).str.strip().ne("")
         & df_trabajo["cantidad"].notna()
         & (df_trabajo["cantidad"] > 0)
         & df_trabajo["precio"].notna()
@@ -151,10 +171,83 @@ def subir_csv(bucket, df, ruta_destino):
 
 
 # ==========================================
+# CARGAR VENTAS EN BIGQUERY
+# ==========================================
+
+def cargar_bigquery(client, df):
+
+    if df.empty:
+        print("\nNo hay ventas validas para cargar en BigQuery")
+        return
+
+    tabla_destino = f"{PROJECT_ID}.{DATASET_ID}.{TABLA_ID}"
+    tabla_temporal = f"{PROJECT_ID}.{DATASET_ID}.ventas_temporal"
+
+    df_carga = df.copy()
+
+    # Preparar los tipos de datos para BigQuery
+    df_carga["id_venta"] = df_carga["id_venta"].astype("int64")
+    df_carga["fecha"] = df_carga["fecha"].dt.date
+    df_carga["cantidad"] = df_carga["cantidad"].astype("int64")
+
+    # Configurar carga a tabla temporal
+    configuracion = bigquery.LoadJobConfig(
+        write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE
+    )
+
+    # Cargar DataFrame en tabla temporal
+    job = client.load_table_from_dataframe(
+        df_carga,
+        tabla_temporal,
+        job_config=configuracion
+    )
+
+    job.result()
+
+    print(f"\nVentas cargadas en tabla temporal: {len(df_carga)}")
+
+    # Fusionar datos temporales con tabla definitiva
+    consulta = f"""
+        MERGE `{tabla_destino}` AS destino
+        USING `{tabla_temporal}` AS origen
+        ON destino.id_venta = origen.id_venta
+
+        WHEN MATCHED THEN
+            UPDATE SET
+                fecha = origen.fecha,
+                producto = origen.producto,
+                cantidad = origen.cantidad,
+                precio = origen.precio
+
+        WHEN NOT MATCHED THEN
+            INSERT (
+                id_venta,
+                fecha,
+                producto,
+                cantidad,
+                precio
+            )
+            VALUES (
+                origen.id_venta,
+                origen.fecha,
+                origen.producto,
+                origen.cantidad,
+                origen.precio
+            )
+    """
+
+    job_merge = client.query(consulta)
+    job_merge.result()
+
+    print("Ventas sincronizadas correctamente con BigQuery")
+    print(f"Tabla destino: {tabla_destino}")
+
+
+# ==========================================
 # PROCESAR UN ARCHIVO
 # ==========================================
 
-def procesar_archivo(bucket, nombre_archivo):
+def procesar_archivo(bucket, bigquery_client, nombre_archivo):
 
     print("\n" + "=" * 50)
     print(f"Procesando: {nombre_archivo}")
@@ -190,6 +283,12 @@ def procesar_archivo(bucket, nombre_archivo):
         ruta_rechazadas
     )
 
+    # Cargar ventas validas en BigQuery
+    cargar_bigquery(
+        bigquery_client,
+        df_validas
+    )
+
 
 # ==========================================
 # PROGRAMA PRINCIPAL
@@ -199,8 +298,11 @@ def main():
 
     print("Iniciando proceso ETL")
 
-    # Conectar con Google Cloud
+    # Conectar con Google Cloud Storage
     bucket = conectar_gcp()
+
+    # Conectar con BigQuery
+    bigquery_client = conectar_bigquery()
 
     # Buscar archivos en incoming/
     blobs = bucket.list_blobs(prefix=CARPETA_ENTRADA)
@@ -223,6 +325,7 @@ def main():
 
         procesar_archivo(
             bucket,
+            bigquery_client,
             nombre_archivo
         )
 
